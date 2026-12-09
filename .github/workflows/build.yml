@@ -28,17 +28,19 @@ jobs:
       run: |
         pip3 install --user --upgrade buildozer cython virtualenv
 
-    # 【核心修复】抢在 Buildozer 前面，强制克隆稳定版 p4a 到它工作目录
-    - name: Pre-clone stable python-for-android
+    # 【核心修复】预下载 p4a 并篡改它的源码
+    - name: Pre-clone and patch python-for-android
       run: |
         mkdir -p ~/.buildozer/android/platform
-        # 直接把目录拉下来，这样 buildozer 看到目录存在就不会去拉最新版了
-        git clone -b 2023.09.12 https://github.com/kivy/python-for-android.git ~/.buildozer/android/platform/python-for-android
+        # 克隆默认的最新版
+        git clone https://github.com/kivy/python-for-android.git ~/.buildozer/android/platform/python-for-android
+        cd ~/.buildozer/android/platform/python-for-android
+        # 使用 sed 全盘搜索并替换掉那个不存在的 38.0.0rc1
+        grep -rl "38.0.0rc1" . | xargs sed -i 's/38.0.0rc1/33.0.2/g' || true
 
     - name: Build with Buildozer
       run: |
         export PATH=$PATH:~/.local/bin
-        # 清理之前的失败缓存
         buildozer appclean
         buildozer -v android debug
 
