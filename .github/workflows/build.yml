@@ -28,43 +28,37 @@ jobs:
       run: |
         pip3 install --user --upgrade buildozer cython virtualenv
 
-    # 【终极必杀技】修改 Buildozer 源码 + 注入真实稳定的 SDK
     - name: Patch Buildozer and Setup Real SDK
       run: |
-        # 1. 找到 Buildozer 的安装路径
-        BUILDROZER_PATH=$(python3 -c "import buildozer, os; print(os.path.dirname(buildozer.__file__))")
-        
-        # 2. 暴力篡改源码：把代码里强行寻找的 38.0.0rc1 替换成真实的 33.0.2
-        find $BUILDROZER_PATH -type f -name "*.py" -exec sed -i 's/38.0.0rc1/33.0.2/g' {} +
-        
-        # 3. 准备真实的 Android 目录
-        export SDK_DIR=$HOME/.buildozer/android/platform/android-sdk
+        # 1. 强制接受所有 Android SDK 许可
         export SYS_SDK=/usr/local/lib/android/sdk
+        yes | $SYS_SDK/cmdline-tools/latest/bin/sdkmanager --licenses || true
         
+        # 2. 强制安装 Android 34 和 33 平台（补齐缺失）
+        $SYS_SDK/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "platforms;android-33" "build-tools;34.0.0" || true
+
+        # 3. 暴力篡改 Buildozer 源码中的版本号
+        BUILDROZER_PATH=$(python3 -c "import buildozer, os; print(os.path.dirname(buildozer.__file__))")
+        find $BUILDROZER_PATH -type f -name "*.py" -exec sed -i 's/38.0.0rc1/34.0.0/g' {} +
+        
+        # 4. 把系统真实的 SDK 环境拷贝到 Buildozer 私有目录
+        export SDK_DIR=$HOME/.buildozer/android/platform/android-sdk
         mkdir -p $SDK_DIR
         
-        # 4. 核心魔法：把系统真实的 cmdline-tools 拷贝到 tools 目录，完美满足它找 tools/bin/sdkmanager 的癖好
         cp -a $SYS_SDK/cmdline-tools/latest $SDK_DIR/tools || true
-        
-        # 5. 软链接真实的 platforms, platform-tools 和 build-tools
         ln -sfn $SYS_SDK/platforms $SDK_DIR/platforms
         ln -sfn $SYS_SDK/platform-tools $SDK_DIR/platform-tools
         mkdir -p $SDK_DIR/build-tools
         
-        # 找到系统现有的 build-tools 版本，伪造 33.0.2 和 38.0.0rc1 目录
-        ACTUAL_BT=$(find $SYS_SDK/build-tools -maxdepth 1 -mindepth 1 -type d | head -n 1)
-        if [ -n "$ACTUAL_BT" ]; then
-            ln -sfn $ACTUAL_BT $SDK_DIR/build-tools/33.0.2
-            ln -sfn $ACTUAL_BT $SDK_DIR/build-tools/38.0.0rc1
-        fi
+        # 伪造 34.0.0 和 38.0.0rc1 目录
+        ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/34.0.0
+        ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/38.0.0rc1
 
     - name: Build with Buildozer
       env:
-        # 让 buildozer 老老实实用它自己的私有目录
         ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
       run: |
         export PATH=$PATH:~/.local/bin
-        # 绝对不要加 buildozer appclean
         buildozer -v android debug
 
     - name: Upload APK
