@@ -13,6 +13,3 @@ android.minapi = 21
 android.ndk = 25b
 android.accept_sdk_license = True
 android.build_tools_version = 33.0.2
-
-# 【核心修复】强制使用没有 Bug 的 2023 年稳定版 p4a
-p4a.branch = 2023.09.12
