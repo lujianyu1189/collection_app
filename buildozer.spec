@@ -12,3 +12,5 @@ android.api = 33
 android.minapi = 21
 android.ndk = 25b
 android.accept_sdk_license = True
+# 核心：强行指定编译工具版本
+android.build_tools_version = 33.0.2
