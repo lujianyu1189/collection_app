@@ -28,17 +28,29 @@ jobs:
       run: |
         pip3 install --user --upgrade buildozer cython virtualenv
 
-    # 【核心修复】预下载 p4a 并篡改它的源码
-    - name: Pre-clone and patch python-for-android
+    # 【核心大招】强行给 Buildozer 伪造好目录和环境，让它停止瞎下载
+    - name: Fake Android SDK Environment
       run: |
-        mkdir -p ~/.buildozer/android/platform
-        # 克隆默认的最新版
-        git clone https://github.com/kivy/python-for-android.git ~/.buildozer/android/platform/python-for-android
-        cd ~/.buildozer/android/platform/python-for-android
-        # 使用 sed 全盘搜索并替换掉那个不存在的 38.0.0rc1
-        grep -rl "38.0.0rc1" . | xargs sed -i 's/38.0.0rc1/33.0.2/g' || true
+        export ANDROID_HOME=/usr/local/lib/android/sdk
+        export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+        
+        # 在 Buildozer 的私有目录里创建结构
+        mkdir -p ~/.buildozer/android/platform/android-sdk/build-tools
+        mkdir -p ~/.buildozer/android/platform/android-sdk/platforms
+        
+        # 把系统里现成的稳定版 33.0.2 复制进去
+        cp -r /usr/local/lib/android/sdk/build-tools/33.0.2 ~/.buildozer/android/platform/android-sdk/build-tools/33.0.2 || true
+        # 魔法操作：直接复制一份 33.0.2，命名为 38.0.0rc1，骗过 p4a 的检查！
+        cp -r /usr/local/lib/android/sdk/build-tools/33.0.2 ~/.buildozer/android/platform/android-sdk/build-tools/38.0.0rc1 || true
+        
+        # 复制 platform 和 tools
+        cp -r /usr/local/lib/android/sdk/platforms/android-33 ~/.buildozer/android/platform/android-sdk/platforms/android-33 || true
+        cp -r /usr/local/lib/android/sdk/platform-tools ~/.buildozer/android/platform/android-sdk/platform-tools || true
 
     - name: Build with Buildozer
+      env:
+        ANDROID_HOME: /usr/local/lib/android/sdk
+        ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
       run: |
         export PATH=$PATH:~/.local/bin
         buildozer appclean
