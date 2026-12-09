@@ -28,27 +28,18 @@ jobs:
       run: |
         pip3 install --user --upgrade buildozer cython virtualenv
 
-    # 核心修复：手动帮它装好正确的 SDK，并篡改源码里的错误版本号
-    - name: Force Fix Android SDK
+    # 【核心修复】抢在 Buildozer 前面，强制克隆稳定版 p4a 到它工作目录
+    - name: Pre-clone stable python-for-android
       run: |
-        export ANDROID_SDK_ROOT=/home/runner/.buildozer/android/platform/android-sdk
-        mkdir -p $ANDROID_SDK_ROOT
-        
-        # 借用系统自带的工具提前把 33 版本装好，不让它自己去下
-        yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_SDK_ROOT "platforms;android-33" "build-tools;33.0.2" "platform-tools" || true
-        
-        # 魔法：强行用 sed 把 p4a 里的 38.0.0rc1 替换成 33.0.2，让它彻底死心
-        find ~/.local -type f -name "*.py" -exec sed -i 's/38.0.0rc1/33.0.2/g' {} \; || true
+        mkdir -p ~/.buildozer/android/platform
+        # 直接把目录拉下来，这样 buildozer 看到目录存在就不会去拉最新版了
+        git clone -b 2023.09.12 https://github.com/kivy/python-for-android.git ~/.buildozer/android/platform/python-for-android
 
     - name: Build with Buildozer
-      env:
-        ANDROID_HOME: /home/runner/.buildozer/android/platform/android-sdk
-        ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
       run: |
         export PATH=$PATH:~/.local/bin
-        # 清理之前的烂摊子
+        # 清理之前的失败缓存
         buildozer appclean
-        # 开始起飞
         buildozer -v android debug
 
     - name: Upload APK
