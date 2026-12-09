@@ -8,7 +8,7 @@ version = 1.0.0
 requirements = python3,kivy==2.2.1,openpyxl
 orientation = portrait
 android.permissions = WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE
-android.api = 33
+android.api = 34
 android.minapi = 21
 android.ndk = 25b
 android.accept_sdk_license = True
