@@ -43,6 +43,10 @@ android.allow_backup = True
 # 日志级别
 log_level = 2
 
-# 锁定稳定的 build-tools 和 ndk 版本
-android.build_tools_version = 33.0.2
+# 允许自动接受协议
+android.accept_sdk_license = True
+
+# 锁定 api 版本
+android.api = 33
+android.minapi = 21
 android.ndk = 25b
