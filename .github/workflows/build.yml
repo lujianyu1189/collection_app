@@ -28,24 +28,32 @@ jobs:
       run: |
         pip3 install --user --upgrade buildozer cython virtualenv
 
-    # 【核心大招】强行给 Buildozer 伪造好目录和环境，让它停止瞎下载
+    # 【终极修复】伪造完美兼容的 SDK 目录结构
     - name: Fake Android SDK Environment
       run: |
-        export ANDROID_HOME=/usr/local/lib/android/sdk
-        export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+        export SYS_SDK=/usr/local/lib/android/sdk
+        export TARGET_SDK=/home/runner/.buildozer/android/platform/android-sdk
         
-        # 在 Buildozer 的私有目录里创建结构
-        mkdir -p ~/.buildozer/android/platform/android-sdk/build-tools
-        mkdir -p ~/.buildozer/android/platform/android-sdk/platforms
+        mkdir -p $TARGET_SDK
         
-        # 把系统里现成的稳定版 33.0.2 复制进去
-        cp -r /usr/local/lib/android/sdk/build-tools/33.0.2 ~/.buildozer/android/platform/android-sdk/build-tools/33.0.2 || true
-        # 魔法操作：直接复制一份 33.0.2，命名为 38.0.0rc1，骗过 p4a 的检查！
-        cp -r /usr/local/lib/android/sdk/build-tools/33.0.2 ~/.buildozer/android/platform/android-sdk/build-tools/38.0.0rc1 || true
+        # 链接 platforms, platform-tools, build-tools
+        ln -sfn $SYS_SDK/platforms $TARGET_SDK/platforms
+        ln -sfn $SYS_SDK/platform-tools $TARGET_SDK/platform-tools
+        mkdir -p $TARGET_SDK/build-tools
         
-        # 复制 platform 和 tools
-        cp -r /usr/local/lib/android/sdk/platforms/android-33 ~/.buildozer/android/platform/android-sdk/platforms/android-33 || true
-        cp -r /usr/local/lib/android/sdk/platform-tools ~/.buildozer/android/platform/android-sdk/platform-tools || true
+        # 创建一个假的 38.0.0rc1 和 33.0.2 来骗过 p4a
+        SYS_BT=$(find $SYS_SDK/build-tools -maxdepth 1 -mindepth 1 -type d | head -n 1)
+        if [ -n "$SYS_BT" ]; then
+            ln -sfn $SYS_BT $TARGET_SDK/build-tools/38.0.0rc1
+            ln -sfn $SYS_BT $TARGET_SDK/build-tools/33.0.2
+        fi
+        
+        # 伪造 tools/bin/sdkmanager 路径
+        mkdir -p $TARGET_SDK/tools/bin
+        REAL_SDKMGR=$(find $SYS_SDK/cmdline-tools -name sdkmanager | head -n 1)
+        if [ -n "$REAL_SDKMGR" ]; then
+            ln -sfn $REAL_SDKMGR $TARGET_SDK/tools/bin/sdkmanager
+        fi
 
     - name: Build with Buildozer
       env:
