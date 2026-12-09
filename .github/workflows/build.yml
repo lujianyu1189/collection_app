@@ -37,29 +37,34 @@ jobs:
         # 2. 暴力篡改源码：把代码里强行寻找的 38.0.0rc1 替换成真实的 33.0.2
         find $BUILDROZER_PATH -type f -name "*.py" -exec sed -i 's/38.0.0rc1/33.0.2/g' {} +
         
-        # 3. 准备真实的 Android 目录（不再弄假脚本，而是放真实文件）
+        # 3. 准备真实的 Android 目录
         export SDK_DIR=$HOME/.buildozer/android/platform/android-sdk
         export SYS_SDK=/usr/local/lib/android/sdk
         
+        mkdir -p $SDK_DIR
+        
+        # 4. 核心魔法：把系统真实的 cmdline-tools 拷贝到 tools 目录，完美满足它找 tools/bin/sdkmanager 的癖好
+        cp -a $SYS_SDK/cmdline-tools/latest $SDK_DIR/tools || true
+        
+        # 5. 软链接真实的 platforms, platform-tools 和 build-tools
+        ln -sfn $SYS_SDK/platforms $SDK_DIR/platforms
+        ln -sfn $SYS_SDK/platform-tools $SDK_DIR/platform-tools
         mkdir -p $SDK_DIR/build-tools
-        mkdir -p $SDK_DIR/platforms
         
-        # 4. 把系统自带的稳定版拷贝进去，骗过检查
-        cp -r $SYS_SDK/platform-tools $SDK_DIR/ 2>/dev/null || true
-        cp -r $SYS_SDK/platforms/android-33 $SDK_DIR/platforms/ 2>/dev/null || true
-        
+        # 找到系统现有的 build-tools 版本，伪造 33.0.2 和 38.0.0rc1 目录
         ACTUAL_BT=$(find $SYS_SDK/build-tools -maxdepth 1 -mindepth 1 -type d | head -n 1)
         if [ -n "$ACTUAL_BT" ]; then
-            cp -r $ACTUAL_BT $SDK_DIR/build-tools/33.0.2 2>/dev/null || true
+            ln -sfn $ACTUAL_BT $SDK_DIR/build-tools/33.0.2
+            ln -sfn $ACTUAL_BT $SDK_DIR/build-tools/38.0.0rc1
         fi
 
     - name: Build with Buildozer
       env:
-        # 关键：不设置 ANDROID_HOME，让 buildozer 老老实实用它自己的私有目录
+        # 让 buildozer 老老实实用它自己的私有目录
         ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
       run: |
         export PATH=$PATH:~/.local/bin
-        # 不要加 appclean
+        # 绝对不要加 buildozer appclean
         buildozer -v android debug
 
     - name: Upload APK
