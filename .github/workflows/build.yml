@@ -24,7 +24,6 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev
 
-    # 【核心修复】强行把系统的 python3 指向 3.10，防止 p4a 偷用 3.14
     - name: Force System Python to 3.10
       run: |
         sudo ln -sf $(which python3.10) /usr/local/bin/python3
@@ -34,27 +33,26 @@ jobs:
 
     - name: Install Buildozer
       run: |
-        # 使用 python3.10 的 pip 安装
         python3 -m pip install --user --upgrade buildozer cython virtualenv
 
+    # 【终极必杀技】伪造环境 + 预克隆打补丁 + 阉割 SDK 检查
     - name: Setup SDK and Patch
       run: |
         export SYS_SDK=/usr/local/lib/android/sdk
         yes | $SYS_SDK/cmdline-tools/latest/bin/sdkmanager --licenses || true
         $SYS_SDK/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
 
-        # 篡改 buildozer 源码里的错误版本号
         BUILDROZER_PATH=$(python3 -c "import buildozer, os; print(os.path.dirname(buildozer.__file__))")
         find $BUILDROZER_PATH -type f -name "*.py" -exec sed -i 's/38.0.0rc1/34.0.0/g' {} +
         
         export SDK_DIR=$HOME/.buildozer/android/platform/android-sdk
         mkdir -p $SDK_DIR
         
-        # 复制真实工具链
         cp -a $SYS_SDK/cmdline-tools/latest $SDK_DIR/tools || true
         ln -sfn $SYS_SDK/platforms $SDK_DIR/platforms
         ln -sfn $SYS_SDK/platform-tools $SDK_DIR/platform-tools
         mkdir -p $SDK_DIR/build-tools
+        
         ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/34.0.0
         ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/38.0.0rc1
 
@@ -63,6 +61,9 @@ jobs:
         git clone -b master https://github.com/kivy/python-for-android.git $HOME/.buildozer/android/platform/python-for-android || true
         cd $HOME/.buildozer/android/platform/python-for-android
         grep -rl "38.0.0rc1" . | xargs sed -i 's/38.0.0rc1/34.0.0/g' || true
+
+        # 💣 终极阉割：直接让 p4a 的 SDK 检查函数在第一行就返回，彻底跳过该死的 sdkmanager
+        sed -i '/def _install_android_packages(self):/a \        return' p4a/platforms/android.py
 
     - name: Build with Buildozer
       env:
