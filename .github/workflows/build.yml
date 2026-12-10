@@ -28,7 +28,8 @@ jobs:
       run: |
         pip3 install --user --upgrade buildozer cython virtualenv
 
-    - name: Patch Buildozer and Setup Real SDK
+    # 伪装环境 + 预克隆打补丁
+    - name: Setup SDK and Patch
       run: |
         export SYS_SDK=/usr/local/lib/android/sdk
         yes | $SYS_SDK/cmdline-tools/latest/bin/sdkmanager --licenses || true
@@ -47,18 +48,19 @@ jobs:
         
         ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/34.0.0
         ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/38.0.0rc1
-        
-        # 【核心修复3】提前把稳定版的 p4a 克隆好，防止它偷偷拉取最新版
-        mkdir -p $HOME/.buildozer/android/platform
-        git clone -b v2023.09.12 https://github.com/kivy/python-for-android.git $HOME/.buildozer/android/platform/python-for-android || true
+
+        # 预克隆 master 并强行篡改错误的包版本
+        mkdir -p ~/.buildozer/android/platform
+        git clone -b master https://github.com/kivy/python-for-android.git ~/.buildozer/android/platform/python-for-android
+        cd ~/.buildozer/android/platform/python-for-android
+        grep -rl "38.0.0rc1" . | xargs sed -i 's/38.0.0rc1/34.0.0/g' || true
 
     - name: Build with Buildozer
       env:
         ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
       run: |
         export PATH=$PATH:~/.local/bin
-        # 清理一下之前的构建缓存
-        buildozer appclean
+        # 取消清理动作，保护我们伪造的文件
         buildozer -v android debug
 
     - name: Upload APK
