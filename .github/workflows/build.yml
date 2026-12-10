@@ -24,7 +24,7 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev
 
-    # 【核心修复1】增加 4GB 虚拟内存，防止编译大库时内存溢出
+    # 增加 4GB 虚拟内存，防止编译大库时内存溢出
     - name: Increase SWAP space
       run: |
         sudo swapoff -a
@@ -65,21 +65,19 @@ jobs:
         ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/34.0.0
         ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/38.0.0rc1
 
-        # 【核心修复2】预先下载 p4a，但强制切换到一个极度稳定的旧版本（不会踩到 master 的坑）
+        # 预先下载 p4a（使用默认 master 分支，不再乱 checkout）
         mkdir -p $HOME/.buildozer/android/platform
         git clone https://github.com/kivy/python-for-android.git $HOME/.buildozer/android/platform/python-for-android || true
+        
         cd $HOME/.buildozer/android/platform/python-for-android
-        git fetch --tags
-        # 使用 2023 年的最终稳定版，避开最新源码的各种未知 bug
-        git checkout 2023.09.12
-        grep -rl "38.0.0rc1" . | xargs sed -i 's/38.0.0rc1/34.0.0/g' || true
+        # 魔法：全盘搜索所有 .py 文件，把错误的版本号全替换掉
+        find . -type f -name "*.py" -exec sed -i 's/38.0.0rc1/34.0.0/g' {} +
 
     - name: Build with Buildozer
       env:
         ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
       run: |
         export PATH=$PATH:~/.local/bin
-        # 不删除历史缓存，继续编译
         buildozer -v android debug
 
     - name: Upload APK
