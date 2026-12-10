@@ -49,7 +49,7 @@ jobs:
         ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/34.0.0
         ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/38.0.0rc1
 
-        # 预克隆 master 并强行篡改错误的包版本
+        # 提前把 master 拉下来并打补丁，这样 buildozer 就不会去执行它自带的克隆命令了
         mkdir -p ~/.buildozer/android/platform
         git clone -b master https://github.com/kivy/python-for-android.git ~/.buildozer/android/platform/python-for-android
         cd ~/.buildozer/android/platform/python-for-android
@@ -60,7 +60,6 @@ jobs:
         ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
       run: |
         export PATH=$PATH:~/.local/bin
-        # 取消清理动作，保护我们伪造的文件
         buildozer -v android debug
 
     - name: Upload APK
