@@ -5,7 +5,7 @@ package.domain = org.collection
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,ttf
 version = 1.0.0
-requirements = python3,kivy==2.2.1,cython<3.0.0,openpyxl
+requirements = python3,kivy==2.2.1,openpyxl
 orientation = portrait
 android.permissions = WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE
 android.api = 34
