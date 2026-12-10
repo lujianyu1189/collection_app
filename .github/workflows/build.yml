@@ -24,6 +24,16 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev
 
+    # 【核心修复1】增加 4GB 虚拟内存，防止编译大库时内存溢出
+    - name: Increase SWAP space
+      run: |
+        sudo swapoff -a
+        sudo dd if=/dev/zero of=/swapfile bs=1M count=4096
+        sudo chmod 600 /swapfile
+        sudo mkswap /swapfile
+        sudo swapon /swapfile
+        free -h
+
     - name: Force System Python to 3.10
       run: |
         sudo ln -sf $(which python3.10) /usr/local/bin/python3
@@ -35,36 +45,41 @@ jobs:
       run: |
         python3 -m pip install --user --upgrade buildozer cython virtualenv
 
-    # 【纯净版】只伪装 SDK 环境，去掉所有修改源码的骚操作
     - name: Setup SDK and Patch
       run: |
         export SYS_SDK=/usr/local/lib/android/sdk
         yes | $SYS_SDK/cmdline-tools/latest/bin/sdkmanager --licenses || true
         $SYS_SDK/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
 
+        # 篡改 buildozer 源码防止寻找 38.0.0rc1
+        BUILDROZER_PATH=$(python3 -c "import buildozer, os; print(os.path.dirname(buildozer.__file__))")
+        find $BUILDROZER_PATH -type f -name "*.py" -exec sed -i 's/38.0.0rc1/34.0.0/g' {} +
+
         export SDK_DIR=$HOME/.buildozer/android/platform/android-sdk
         mkdir -p $SDK_DIR
         
-        # 复制真实的工具链
         cp -a $SYS_SDK/cmdline-tools/latest $SDK_DIR/tools || true
         ln -sfn $SYS_SDK/platforms $SDK_DIR/platforms
         ln -sfn $SYS_SDK/platform-tools $SDK_DIR/platform-tools
         mkdir -p $SDK_DIR/build-tools
-        
-        # 映射真实版本
         ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/34.0.0
-        # 核心魔法：骗过 p4a 的 38.0.0rc1 检查
         ln -sfn $SYS_SDK/build-tools/34.0.0 $SDK_DIR/build-tools/38.0.0rc1
 
-        # 预克隆 p4a（这样 buildozer 会直接用它，减少联网卡顿）
+        # 【核心修复2】预先下载 p4a，但强制切换到一个极度稳定的旧版本（不会踩到 master 的坑）
         mkdir -p $HOME/.buildozer/android/platform
-        git clone -b master https://github.com/kivy/python-for-android.git $HOME/.buildozer/android/platform/python-for-android || true
+        git clone https://github.com/kivy/python-for-android.git $HOME/.buildozer/android/platform/python-for-android || true
+        cd $HOME/.buildozer/android/platform/python-for-android
+        git fetch --tags
+        # 使用 2023 年的最终稳定版，避开最新源码的各种未知 bug
+        git checkout 2023.09.12
+        grep -rl "38.0.0rc1" . | xargs sed -i 's/38.0.0rc1/34.0.0/g' || true
 
     - name: Build with Buildozer
       env:
         ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
       run: |
         export PATH=$PATH:~/.local/bin
+        # 不删除历史缓存，继续编译
         buildozer -v android debug
 
     - name: Upload APK
